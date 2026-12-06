@@ -1,0 +1,39 @@
+{
+  "name": "WebCast Launcher - Cast Any Web URL to TV",
+  "short_name": "WebCast",
+  "description": "Zero-fee web caster for Android and desktop. Cast any website URL directly to Chromecast, Google TV, or Android TV without developer fees.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0c",
+  "theme_color": "#111116",
+  "categories": ["utilities", "productivity", "entertainment", "video"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "Launch New Cast",
+      "short_name": "Cast",
+      "description": "Open launcher to enter a web URL",
+      "url": "./index.html",
+      "icons": [{ "src": "./icon.svg", "sizes": "192x192" }]
+    }
+  ]
+}

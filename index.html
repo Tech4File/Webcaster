@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Cast any website URL directly to Chromecast, Google TV, or Android TV for free without developer fees.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WebCast">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+
+  <title>WebCast Launcher — Free Web to TV Caster</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- Google Cast Web Sender SDK -->
+  <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+
+  <style>
+    /* Custom styling for Google Cast custom element */
+    google-cast-launcher {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      vertical-align: middle;
+      --connected-color: #10b981;
+      --disconnected-color: #94a3b8;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    google-cast-launcher:hover {
+      transform: scale(1.08);
+    }
+    google-cast-launcher:active {
+      transform: scale(0.95);
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Ambient glow animation */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.4; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.04); }
+    }
+    .animate-pulse-glow {
+      animation: pulse-glow 4s ease-in-out infinite;
+    }
+
+    /* Glassmorphism */
+    .glass-panel {
+      background: rgba(18, 20, 29, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-input {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Touch optimization */
+    button, input, select {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-[#0a0a0c] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white antialiased overflow-x-hidden">
+
+  <!-- ========================================== -->
+  <!-- TOP NAVIGATION HEADER                     -->
+  <!-- ========================================== -->
+  <header class="sticky top-0 z-40 w-full glass-panel border-b border-white/10 px-4 py-3 flex items-center justify-between transition-all">
+    <div class="flex items-center space-x-3 cursor-pointer" onclick="showHomeScreen()">
+      <!-- App Vector Icon -->
+      <div class="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 via-indigo-500 to-purple-600 p-[2px] shadow-lg shadow-indigo-500/20">
+        <div class="w-full h-full bg-[#0d111a] rounded-[10px] flex items-center justify-center overflow-hidden">
+          <svg class="w-5 h-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <span id="castBeaconDot" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0a0a0c] animate-ping"></span>
+      </div>
+      <div>
+        <div class="flex items-center space-x-1.5">
+          <h1 class="text-base font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">WebCast</h1>
+          <span class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Zero Fee</span>
+        </div>
+        <p class="text-[10px] text-slate-400 hidden sm:block">Open Web URL Caster to TV</p>
+      </div>
+    </div>
+
+    <!-- Right Header Controls -->
+    <div class="flex items-center space-x-2">
+      <!-- PWA Install Button (shown when available) -->
+      <button id="installPwaBtn" class="hidden text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-2.5 py-1.5 rounded-lg items-center space-x-1.5 shadow-md shadow-indigo-600/30 transition">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Install App</span>
+      </button>
+
+      <!-- Custom Cast trigger / Status Button -->
+      <button id="customCastBtn" onclick="triggerCastConnect()" title="Chromecast Connection" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-xs font-medium text-slate-300 transition active:scale-95">
+        <!-- Native Google Cast Element Container -->
+        <div class="flex items-center justify-center">
+          <google-cast-launcher id="headerCastLauncher"></google-cast-launcher>
+        </div>
+        <span id="headerCastStatusText" class="hidden sm:inline">Cast to TV</span>
+      </button>
+
+      <!-- Diagnostics Guide Modal Button -->
+      <button onclick="toggleModal('guideModal', true)" title="Wi-Fi Cast Help & Diagnostics" class="p-2 rounded-lg bg-slate-800/60 hover:bg-slate-700 border border-slate-700/60 text-slate-400 hover:text-white transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </button>
+
+      <!-- Settings Button -->
+      <button onclick="toggleModal('settingsModal', true)" title="Cast Settings" class="p-2 rounded-lg bg-slate-800/60 hover:bg-slate-700 border border-slate-700/60 text-slate-400 hover:text-white transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- MAIN CONTAINER (HOME VIEW vs VIEWER VIEW)  -->
+  <!-- ========================================== -->
+  <main class="flex-1 flex flex-col relative w-full overflow-y-auto">
+
+    <!-- SCREEN 1: HOME LAUNCHER VIEW -->
+    <div id="homeScreen" class="flex-1 flex flex-col items-center justify-start p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-6">
+
+      <!-- Ambient Background Glow Effect -->
+      <div class="absolute top-12 left-1/2 -translate-x-1/2 w-[340px] sm:w-[500px] h-[220px] bg-indigo-600/15 rounded-full blur-3xl pointer-events-none -z-10 animate-pulse-glow"></div>
+
+      <!-- Hero Title Section -->
+      <div class="text-center mt-2 sm:mt-4 space-y-2 max-w-xl">
+        <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-950/70 border border-indigo-500/30 text-indigo-300 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Google TV · Chromecast · Android TV</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
+          Cast Any Web Page to Your TV
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
+          Android Chrome lacks a native "Cast Tab" button. Paste any link below to view it and push it directly to your big screen over Wi-Fi for free.
+        </p>
+      </div>
+
+      <!-- URL Input Card -->
+      <div class="w-full glass-panel rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+        <form id="urlForm" onsubmit="handleUrlSubmit(event)" class="space-y-3">
+          <label for="urlInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Enter Website or Stream URL
+          </label>
+          <div class="relative flex flex-col sm:flex-row gap-2">
+            <div class="relative flex-1">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+              </div>
+              <input 
+                type="text" 
+                id="urlInput" 
+                inputmode="url"
+                autocapitalize="off"
+                autocomplete="url"
+                spellcheck="false"
+                placeholder="example.com or https://..." 
+                class="glass-input w-full pl-10 pr-20 py-3 sm:py-3.5 rounded-xl text-sm sm:text-base text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:border-indigo-500 transition shadow-inner"
+              />
+              
+              <!-- Inline Paste & Clear Buttons -->
+              <div class="absolute inset-y-0 right-0 pr-2 flex items-center space-x-1">
+                <button 
+                  type="button" 
+                  id="clearInputBtn" 
+                  onclick="clearUrlInput()" 
+                  class="hidden p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-700/50 transition" 
+                  title="Clear input"
+                >
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <button 
+                  type="button" 
+                  id="pasteBtn" 
+                  onclick="pasteFromClipboard()" 
+                  class="text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-2 py-1 rounded-md border border-slate-700 transition flex items-center space-x-1" 
+                  title="Paste from clipboard"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                  <span class="hidden sm:inline">Paste</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Launch Button -->
+            <button 
+              type="submit" 
+              class="w-full sm:w-auto px-6 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-600 to-purple-600 hover:from-sky-400 hover:via-indigo-500 hover:to-purple-500 text-white font-semibold text-sm sm:text-base flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/30 transition transform active:scale-98 cursor-pointer"
+            >
+              <span>Launch &amp; Cast</span>
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <!-- Live Wi-Fi Cast Status Bar -->
+        <div id="wifiStatusBar" class="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs gap-2">
+          <div class="flex items-center space-x-2.5">
+            <span id="statusIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <div class="leading-tight">
+              <span id="castStatusMessage" class="text-slate-300 font-medium">Scanning local Wi-Fi for Cast devices...</span>
+              <span id="connectedDeviceBadge" class="hidden ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"></span>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3 text-[11px] text-slate-400 self-end sm:self-auto">
+            <span class="hidden md:inline">Same Wi-Fi network required</span>
+            <button onclick="toggleModal('guideModal', true)" class="text-sky-400 hover:underline flex items-center space-x-1">
+              <span>Why? / Help</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Preset Testing Links (Great for instant testing) -->
+      <div class="w-full space-y-2">
+        <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+          <span class="font-semibold uppercase tracking-wider text-[11px] text-slate-300">Quick Cast Demos</span>
+          <span class="text-[11px] text-slate-500">Tap to test immediately</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- Preset 1: Digital Clock HUD -->
+          <button onclick="loadPreset('https://time.is/')" class="glass-panel p-2.5 rounded-xl text-left hover:border-indigo-500/50 hover:bg-indigo-950/30 transition group flex flex-col justify-between">
+            <div class="flex items-center space-x-2 text-indigo-400 mb-1">
+              <svg class="w-4 h-4 group-hover:scale-110 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-200">World Clock</span>
+            </div>
+            <span class="text-[10px] text-slate-400 truncate">Fullscreen digital time</span>
+          </button>
+
+          <!-- Preset 2: NASA APOD -->
+          <button onclick="loadPreset('https://apod.nasa.gov/apod/astropix.html')" class="glass-panel p-2.5 rounded-xl text-left hover:border-sky-500/50 hover:bg-sky-950/30 transition group flex flex-col justify-between">
+            <div class="flex items-center space-x-2 text-sky-400 mb-1">
+              <svg class="w-4 h-4 group-hover:scale-110 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-200">NASA Space</span>
+            </div>
+            <span class="text-[10px] text-slate-400 truncate">Astronomy Pic of the Day</span>
+          </button>
+
+          <!-- Preset 3: Wikipedia Portal -->
+          <button onclick="loadPreset('https://en.m.wikipedia.org/wiki/Special:Random')" class="glass-panel p-2.5 rounded-xl text-left hover:border-purple-500/50 hover:bg-purple-950/30 transition group flex flex-col justify-between">
+            <div class="flex items-center space-x-2 text-purple-400 mb-1">
+              <svg class="w-4 h-4 group-hover:scale-110 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-200">Wiki Random</span>
+            </div>
+            <span class="text-[10px] text-slate-400 truncate">Explore knowledge</span>
+          </button>
+
+          <!-- Preset 4: WebGL Solar / Visual Demo -->
+          <button onclick="loadPreset('https://stars.chromeexperiments.com/')" class="glass-panel p-2.5 rounded-xl text-left hover:border-emerald-500/50 hover:bg-emerald-950/30 transition group flex flex-col justify-between">
+            <div class="flex items-center space-x-2 text-emerald-400 mb-1">
+              <svg class="w-4 h-4 group-hover:scale-110 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-200">100,000 Stars</span>
+            </div>
+            <span class="text-[10px] text-slate-400 truncate">Interactive 3D Galaxy</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Recent History & Bookmarks Tabs -->
+      <div class="w-full space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center space-x-3">
+            <button id="tabHistoryBtn" onclick="switchTab('history')" class="text-xs sm:text-sm font-semibold text-white border-b-2 border-indigo-500 pb-1 flex items-center space-x-1.5 transition">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Recent Links</span>
+              <span id="historyCountBadge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">0</span>
+            </button>
+            <button id="tabFavoritesBtn" onclick="switchTab('favorites')" class="text-xs sm:text-sm font-medium text-slate-400 hover:text-white pb-1 flex items-center space-x-1.5 transition">
+              <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.784.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+              </svg>
+              <span>Favorites</span>
+              <span id="favoritesCountBadge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">0</span>
+            </button>
+          </div>
+
+          <button id="clearHistoryBtn" onclick="confirmClearHistory()" class="text-[11px] text-slate-400 hover:text-rose-400 transition flex items-center space-x-1">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Clear History</span>
+          </button>
+        </div>
+
+        <!-- History Items Container -->
+        <div id="historyList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <!-- Populated by JavaScript -->
+        </div>
+
+        <!-- Empty state when no history -->
+        <div id="emptyHistoryState" class="hidden text-center py-8 text-slate-500 space-y-2">
+          <svg class="w-10 h-10 mx-auto text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <p class="text-xs">No links cast yet. Enter a website URL above or tap a Quick Demo to get started!</p>
+        </div>
+      </div>
+
+      <!-- How It Works Feature Cards -->
+      <div class="w-full glass-panel rounded-2xl p-4 sm:p-5 text-xs text-slate-400 space-y-3">
+        <h3 class="text-slate-200 font-bold uppercase tracking-wider text-[11px] flex items-center space-x-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>Why WebCast Launcher is 100% Free &amp; Zero Developer Fee</span>
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1 text-slate-300">
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+            <div class="font-semibold text-white mb-1 flex items-center space-x-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+              <span>Open URL Receiver</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              Utilizes the open DashCast receiver ID (<code class="text-indigo-300 font-mono">5CB45E5A</code>) which runs on Chromecast/Google TV without the $5 developer registration fee.
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+            <div class="font-semibold text-white mb-1 flex items-center space-x-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+              <span>Bypasses Iframe Limits</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              Sites that block iframe previews on mobile phone displays still open natively in the TV's independent Chromium engine when you cast.
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+            <div class="font-semibold text-white mb-1 flex items-center space-x-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Android Share Target</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              Install this PWA to your Android Home Screen. Tap "Share" on any webpage in mobile Chrome, Firefox, or Reddit to send it straight to your TV!
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SCREEN 2: FULL-SCREEN SANDBOX VIEWER SCREEN -->
+    <div id="viewerScreen" class="hidden flex-1 flex-col w-full h-full relative bg-black">
+      
+      <!-- Top Control Bar (Pill / Navbar) -->
+      <div id="viewerControlBar" class="glass-panel border-b border-white/10 px-3 py-2 flex items-center justify-between text-xs z-30 transition-transform duration-300">
+        
+        <!-- Left: Back / Change URL -->
+        <div class="flex items-center space-x-2">
+          <button onclick="showHomeScreen()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium flex items-center space-x-1.5 transition active:scale-95 shadow">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            <span class="font-semibold">Change URL</span>
+          </button>
+
+          <!-- Current URL Pill with Copy and Reload -->
+          <div class="hidden md:flex items-center space-x-2 bg-slate-900/90 border border-slate-700/60 rounded-lg px-2.5 py-1 text-slate-300 max-w-sm">
+            <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span id="viewerCurrentUrlDisplay" class="font-mono text-[11px] truncate select-all"></span>
+            <button onclick="copyCurrentUrl()" title="Copy URL" class="hover:text-white p-0.5 rounded">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button onclick="reloadIframe()" title="Reload preview" class="hover:text-white p-0.5 rounded">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center: Quick TV Push / Live Cast Connection Badge -->
+        <div class="flex items-center space-x-2">
+          <div id="viewerCastBadge" class="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-[11px] text-slate-300">
+            <span id="viewerCastDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="viewerCastName">Cast: Not Connected</span>
+          </div>
+
+          <!-- Direct Send to TV Button -->
+          <button id="viewerSendCastBtn" onclick="pushCurrentUrlToCast()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center space-x-1.5 transition active:scale-95 shadow-md shadow-emerald-600/30">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <span>Send to TV</span>
+          </button>
+        </div>
+
+        <!-- Right: Cast launcher & Auxiliary Tools -->
+        <div class="flex items-center space-x-2">
+          <!-- Cast Launcher inside Viewer -->
+          <div class="p-1 rounded-lg bg-slate-800/80 border border-slate-700/80 flex items-center justify-center">
+            <google-cast-launcher id="viewerCastLauncher"></google-cast-launcher>
+          </div>
+
+          <!-- Open in Native External Browser -->
+          <button onclick="openCurrentUrlExternal()" title="Open in browser tab" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Iframe Blocker Helper Banner (Dismissible) -->
+      <div id="iframeBlockerNotice" class="w-full bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-slate-900/90 border-b border-amber-500/30 px-3 py-2 flex items-center justify-between text-xs text-amber-200/90 z-20">
+        <div class="flex items-center space-x-2 overflow-hidden mr-2">
+          <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="truncate">
+            <strong class="font-semibold text-white">Preview Note:</strong> Sites blocking mobile iframe previews (<code class="text-[10px] text-amber-300">X-Frame-Options</code>) still display natively on your TV screen when cast.
+          </span>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="pushCurrentUrlToCast()" class="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2 py-0.5 rounded border border-amber-500/40 font-medium">
+            Send to TV
+          </button>
+          <button onclick="dismissIframeNotice()" class="text-slate-400 hover:text-white p-1" title="Dismiss notice">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- The Sandboxed Iframe Container -->
+      <div class="relative flex-1 w-full h-full bg-[#050507] overflow-hidden">
+        
+        <!-- Loading Overlay -->
+        <div id="iframeLoadingOverlay" class="absolute inset-0 bg-[#0a0a0c]/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-3 z-10 transition-opacity duration-300">
+          <div class="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs text-slate-300 font-medium tracking-wide">Loading webpage sandbox preview...</p>
+        </div>
+
+        <!-- Blocked / Error Fallback Notice (Shown if iframe fails or is refused) -->
+        <div id="iframeFallbackCard" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-4 z-10 bg-slate-950/95">
+          <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div class="max-w-md space-y-1">
+            <h4 class="text-lg font-bold text-white">Preview Restricted by Website</h4>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              This site's security policy (<code class="text-amber-300">X-Frame-Options: DENY/SAMEORIGIN</code>) prevents it from being embedded on mobile preview.
+            </p>
+            <p class="text-xs text-emerald-400 font-medium">
+              However, it will render completely fine directly on your Chromecast / Google TV receiver!
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2 justify-center">
+            <button onclick="pushCurrentUrlToCast()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-lg shadow-emerald-600/30">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+              <span>Cast Directly to TV Now</span>
+            </button>
+            <button onclick="openCurrentUrlExternal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center space-x-1.5">
+              <span>Open in New Tab</span>
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sandboxed iframe -->
+        <iframe 
+          id="viewerIframe" 
+          src="about:blank"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
+          allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+          class="w-full h-full border-0 bg-white"
+          onload="handleIframeLoaded()"
+          onerror="handleIframeError()"
+        ></iframe>
+
+      </div>
+
+      <!-- TV Remote Quick Bar (Floating Bottom Overlay when connected) -->
+      <div id="tvRemoteBar" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 glass-panel rounded-2xl p-2 px-4 shadow-2xl flex items-center space-x-3 z-40 border border-emerald-500/40">
+        <div class="flex items-center space-x-2 text-xs text-emerald-400 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="remoteTvName">Connected to TV</span>
+        </div>
+        <div class="h-4 w-px bg-slate-700"></div>
+        <button onclick="reloadCastReceiver()" title="Reload TV receiver page" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition flex items-center space-x-1 text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Refresh TV</span>
+        </button>
+        <button onclick="pushCurrentUrlToCast()" title="Re-push URL to TV" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition flex items-center space-x-1 text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span class="hidden sm:inline">Re-cast</span>
+        </button>
+        <button onclick="disconnectCastSession()" title="Disconnect TV" class="p-1.5 rounded-lg hover:bg-rose-950/50 text-slate-400 hover:text-rose-400 transition text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- TOAST NOTIFICATION POPUP                   -->
+  <!-- ========================================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: WI-FI & CAST SETUP / HELP GUIDE   -->
+  <!-- ========================================== -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+    <div class="glass-panel w-full max-w-lg rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="p-2 rounded-lg bg-indigo-500/10 text-indigo-400">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Chromecast &amp; Wi-Fi Guide</h3>
+            <p class="text-xs text-slate-400">How WebCast works without developer fees</p>
+          </div>
+        </div>
+        <button onclick="toggleModal('guideModal', false)" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300">
+        <!-- Item 1 -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-white flex items-center space-x-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600/30 text-indigo-400 flex items-center justify-center text-[10px] font-mono">1</span>
+            <span>Same Wi-Fi Network Required</span>
+          </div>
+          <p class="text-slate-400 pl-7 leading-relaxed">
+            Ensure your Android phone (or laptop) and your Chromecast/Google TV are connected to the exact same Wi-Fi router. If your router separates 2.4GHz and 5GHz bands with "AP Isolation", turn off AP Isolation so devices can discover each other.
+          </p>
+        </div>
+
+        <!-- Item 2 -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-white flex items-center space-x-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600/30 text-indigo-400 flex items-center justify-center text-[10px] font-mono">2</span>
+            <span>HTTPS Security Mandate</span>
+          </div>
+          <p class="text-slate-400 pl-7 leading-relaxed">
+            The official Google Cast Web SDK strictly requires an HTTPS connection to detect local network devices. When hosted on GitHub Pages, Netlify, or Vercel, HTTPS is automatically enabled for free.
+          </p>
+        </div>
+
+        <!-- Item 3 -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-white flex items-center space-x-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600/30 text-indigo-400 flex items-center justify-center text-[10px] font-mono">3</span>
+            <span>How the Zero-Fee Cast Magic Works</span>
+          </div>
+          <p class="text-slate-400 pl-7 leading-relaxed">
+            Usually, Google charges $5 to register a custom Cast Receiver. This app uses the established public URL Cast receiver ID (<code class="text-indigo-300">5CB45E5A</code>). When you tap Cast, your TV opens a full-screen Chromium session loading the exact URL you entered.
+          </p>
+        </div>
+
+        <!-- Item 4 -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-white flex items-center space-x-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600/30 text-indigo-400 flex items-center justify-center text-[10px] font-mono">4</span>
+            <span>Android Chrome Share Target</span>
+          </div>
+          <p class="text-slate-400 pl-7 leading-relaxed">
+            Tap the 3 dots in Android Chrome and select <strong>"Add to Home Screen"</strong> (or "Install app"). Once installed, you can tap <strong>"Share"</strong> on any link in any Android app and choose <strong>WebCast</strong> to cast that URL immediately!
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="toggleModal('guideModal', false)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-lg transition">
+          Got It, Let's Cast!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: CAST & APP SETTINGS               -->
+  <!-- ========================================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="p-2 rounded-lg bg-indigo-500/10 text-indigo-400">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Cast Settings</h3>
+            <p class="text-xs text-slate-400">Configuration and receiver ID</p>
+          </div>
+        </div>
+        <button onclick="toggleModal('settingsModal', false)" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-300">
+        <!-- Receiver Application ID -->
+        <div class="space-y-1.5">
+          <label class="block font-semibold text-slate-200">
+            Google Cast Receiver App ID
+          </label>
+          <div class="flex space-x-2">
+            <input 
+              type="text" 
+              id="settingsReceiverId" 
+              value="5CB45E5A" 
+              class="glass-input flex-1 px-3 py-2 rounded-xl text-xs font-mono text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+            <button onclick="resetDefaultReceiverId()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition">
+              Reset Default
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            Default: <code class="text-indigo-400">5CB45E5A</code> (Open URL Receiver, no fee).
+          </p>
+        </div>
+
+        <!-- Auto-push on load toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+          <div>
+            <div class="font-medium text-white">Auto-Push to Active TV</div>
+            <div class="text-[11px] text-slate-400">Immediately send new URL to TV if already connected</div>
+          </div>
+          <input type="checkbox" id="settingsAutoPush" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700" />
+        </div>
+
+        <!-- Force protocol toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+          <div>
+            <div class="font-medium text-white">Auto-Prepend HTTPS</div>
+            <div class="text-[11px] text-slate-400">Automatically adds https:// when omitted</div>
+          </div>
+          <input type="checkbox" id="settingsAutoHttps" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700" />
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end space-x-2">
+        <button onclick="toggleModal('settingsModal', false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">
+          Cancel
+        </button>
+        <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow">
+          Save Settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT LOGIC                          -->
+  <!-- ========================================== -->
+  <script>
+    /**
+     * WebCast Launcher - Technical Implementation
+     * 1. Official Google Cast Web SDK integration
+     * 2. Zero-Fee Receiver ID: 5CB45E5A (DashCast open URL receiver)
+     * 3. Namespace: 'urn:x-cast:com.url.cast'
+     * 4. Android Share Target Query Handler
+     * 5. LocalStorage History & Favorites Management
+     */
+
+    // Configuration state
+    const CAST_NAMESPACE = 'urn:x-cast:com.url.cast';
+    let DEFAULT_RECEIVER_ID = '5CB45E5A'; // Open-source URL Receiver
+    let currentReceiverId = localStorage.getItem('webcast_receiver_id') || DEFAULT_RECEIVER_ID;
+    let autoPushEnabled = localStorage.getItem('webcast_auto_push') !== 'false';
+    let autoHttpsEnabled = localStorage.getItem('webcast_auto_https') !== 'false';
+
+    // Application state
+    let activeUrl = '';
+    let currentSession = null;
+    let castContext = null;
+    let castState = 'NO_DEVICES_AVAILABLE';
+    let deferredPrompt = null;
+    let activeTab = 'history'; // 'history' | 'favorites'
+
+    // DOM Elements cache
+    const dom = {
+      homeScreen: document.getElementById('homeScreen'),
+      viewerScreen: document.getElementById('viewerScreen'),
+      urlInput: document.getElementById('urlInput'),
+      clearInputBtn: document.getElementById('clearInputBtn'),
+      wifiStatusBar: document.getElementById('wifiStatusBar'),
+      statusIndicatorDot: document.getElementById('statusIndicatorDot'),
+      castStatusMessage: document.getElementById('castStatusMessage'),
+      connectedDeviceBadge: document.getElementById('connectedDeviceBadge'),
+      headerCastStatusText: document.getElementById('headerCastStatusText'),
+      castBeaconDot: document.getElementById('castBeaconDot'),
+      historyList: document.getElementById('historyList'),
+      emptyHistoryState: document.getElementById('emptyHistoryState'),
+      historyCountBadge: document.getElementById('historyCountBadge'),
+      favoritesCountBadge: document.getElementById('favoritesCountBadge'),
+      tabHistoryBtn: document.getElementById('tabHistoryBtn'),
+      tabFavoritesBtn: document.getElementById('tabFavoritesBtn'),
+      viewerIframe: document.getElementById('viewerIframe'),
+      viewerLoadingOverlay: document.getElementById('iframeLoadingOverlay'),
+      viewerFallbackCard: document.getElementById('iframeFallbackCard'),
+      viewerCurrentUrlDisplay: document.getElementById('viewerCurrentUrlDisplay'),
+      viewerCastBadge: document.getElementById('viewerCastBadge'),
+      viewerCastDot: document.getElementById('viewerCastDot'),
+      viewerCastName: document.getElementById('viewerCastName'),
+      tvRemoteBar: document.getElementById('tvRemoteBar'),
+      remoteTvName: document.getElementById('remoteTvName'),
+      iframeBlockerNotice: document.getElementById('iframeBlockerNotice'),
+      installPwaBtn: document.getElementById('installPwaBtn'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // ==========================================
+    // 1. SERVICE WORKER & PWA INSTALLATION
+    // ==========================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((registration) => {
+            console.log('WebCast PWA ServiceWorker registered with scope:', registration.scope);
+          })
+          .catch((err) => {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+      });
+    }
+
+    // Android PWA Install prompt listener
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      dom.installPwaBtn.classList.remove('hidden');
+      dom.installPwaBtn.classList.add('flex');
+    });
+
+    dom.installPwaBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast('WebCast installed successfully!', 'success');
+        }
+        deferredPrompt = null;
+        dom.installPwaBtn.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      dom.installPwaBtn.classList.add('hidden');
+      showToast('WebCast installed on Home Screen', 'info');
+    });
+
+    // ==========================================
+    // 2. GOOGLE CAST WEB SDK INITIALIZATION
+    // ==========================================
+    window['__onGCastApiAvailable'] = function(isAvailable) {
+      if (isAvailable) {
+        console.log('Google Cast Web SDK is available');
+        initializeCastApi();
+      } else {
+        console.warn('Google Cast API not available on this browser/network');
+        updateWifiCastStatus('UNAVAILABLE');
+      }
+    };
+
+    function initializeCastApi() {
+      try {
+        castContext = cast.framework.CastContext.getInstance();
+        castContext.setOptions({
+          receiverApplicationId: currentReceiverId,
+          autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+        });
+
+        // Listen for device state changes
+        castContext.addEventListener(
+          cast.framework.CastContextEventType.CAST_STATE_CHANGED,
+          handleCastStateChanged
+        );
+
+        // Listen for session state changes
+        castContext.addEventListener(
+          cast.framework.CastContextEventType.SESSION_STATE_CHANGED,
+          handleSessionStateChanged
+        );
+
+        // Initial state check
+        updateCastState(castContext.getCastState());
+      } catch (err) {
+        console.error('Cast initialization error:', err);
+        updateWifiCastStatus('ERROR');
+      }
+    }
+
+    function handleCastStateChanged(event) {
+      updateCastState(event.castState);
+    }
+
+    function handleSessionStateChanged(event) {
+      const session = castContext.getCurrentSession();
+      currentSession = session;
+
+      switch (event.sessionState) {
+        case cast.framework.SessionState.SESSION_STARTING:
+          updateWifiCastStatus('CONNECTING');
+          break;
+
+        case cast.framework.SessionState.SESSION_STARTED:
+        case cast.framework.SessionState.SESSION_RESUMED:
+          handleCastConnected(session);
+          break;
+
+        case cast.framework.SessionState.SESSION_ENDING:
+        case cast.framework.SessionState.SESSION_ENDED:
+          handleCastDisconnected();
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    function updateCastState(state) {
+      castState = state;
+      switch (state) {
+        case cast.framework.CastState.NO_DEVICES_AVAILABLE:
+          updateWifiCastStatus('NO_DEVICES');
+          break;
+        case cast.framework.CastState.NOT_CONNECTED:
+          updateWifiCastStatus('DEVICES_AVAILABLE');
+          break;
+        case cast.framework.CastState.CONNECTING:
+          updateWifiCastStatus('CONNECTING');
+          break;
+        case cast.framework.CastState.CONNECTED:
+          const session = castContext ? castContext.getCurrentSession() : null;
+          handleCastConnected(session);
+          break;
+        default:
+          updateWifiCastStatus('SEARCHING');
+          break;
+      }
+    }
+
+    function updateWifiCastStatus(status) {
+      const dot = dom.statusIndicatorDot;
+      const msg = dom.castStatusMessage;
+      const badge = dom.connectedDeviceBadge;
+      const beacon = dom.castBeaconDot;
+      const headerText = dom.headerCastStatusText;
+
+      switch (status) {
+        case 'CONNECTED':
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          msg.textContent = 'Active Cast Session:';
+          badge.classList.remove('hidden');
+          beacon.classList.remove('hidden');
+          headerText.textContent = 'TV Connected';
+          break;
+
+        case 'CONNECTING':
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping';
+          msg.textContent = 'Connecting to Cast TV...';
+          badge.classList.add('hidden');
+          beacon.classList.add('hidden');
+          headerText.textContent = 'Connecting...';
+          break;
+
+        case 'DEVICES_AVAILABLE':
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+          msg.textContent = 'Cast TV detected on local Wi-Fi — Ready to stream';
+          badge.classList.add('hidden');
+          beacon.classList.add('hidden');
+          headerText.textContent = 'Cast Ready';
+          break;
+
+        case 'NO_DEVICES':
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+          msg.textContent = 'No Cast devices detected. Ensure TV & mobile are on same Wi-Fi.';
+          badge.classList.add('hidden');
+          beacon.classList.add('hidden');
+          headerText.textContent = 'No Devices';
+          break;
+
+        case 'ERROR':
+        case 'UNAVAILABLE':
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          msg.textContent = 'Cast SDK waiting for Wi-Fi network permission or HTTPS host.';
+          badge.classList.add('hidden');
+          beacon.classList.add('hidden');
+          headerText.textContent = 'Cast Offline';
+          break;
+
+        default:
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500 animate-pulse';
+          msg.textContent = 'Scanning local Wi-Fi for Google TV / Chromecast...';
+          badge.classList.add('hidden');
+          beacon.classList.add('hidden');
+          headerText.textContent = 'Scanning...';
+          break;
+      }
+    }
+
+    function handleCastConnected(session) {
+      currentSession = session;
+      const deviceName = session && session.getCastDevice() ? session.getCastDevice().friendlyName : 'Chromecast TV';
+      
+      updateWifiCastStatus('CONNECTED');
+      dom.connectedDeviceBadge.textContent = deviceName;
+      dom.remoteTvName.textContent = deviceName;
+      dom.viewerCastName.textContent = deviceName;
+      dom.viewerCastDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      dom.tvRemoteBar.classList.remove('hidden');
+
+      showToast(`Connected to ${deviceName}!`, 'success');
+
+      // If a URL is currently active and auto-push is on, immediately cast it!
+      if (activeUrl && autoPushEnabled) {
+        sendUrlToCast(activeUrl);
+      }
+    }
+
+    function handleCastDisconnected() {
+      currentSession = null;
+      dom.connectedDeviceBadge.classList.add('hidden');
+      dom.tvRemoteBar.classList.add('hidden');
+      dom.viewerCastName.textContent = 'Cast: Not Connected';
+      dom.viewerCastDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      updateCastState(castContext ? castContext.getCastState() : 'NOT_CONNECTED');
+      showToast('Cast session disconnected', 'info');
+    }
+
+    function triggerCastConnect() {
+      if (!castContext) {
+        showToast('Google Cast SDK is initializing or browser lacks Cast support', 'warning');
+        return;
+      }
+      try {
+        castContext.requestSession().catch((err) => {
+          if (err && err !== 'cancel') {
+            console.log('Cast request dismissed or error:', err);
+          }
+        });
+      } catch (e) {
+        console.error('Trigger cast error:', e);
+      }
+    }
+
+    function disconnectCastSession() {
+      if (castContext) {
+        try {
+          castContext.endCurrentSession(true);
+        } catch (e) {
+          console.error('Error ending session:', e);
+        }
+      }
+    }
+
+    // ==========================================
+    // 3. ZERO-FEE URL CAST MESSAGE TRANSMISSION
+    // ==========================================
+    function sendUrlToCast(urlToCast) {
+      if (!urlToCast) return;
+      
+      const session = castContext ? castContext.getCurrentSession() : null;
+
+      if (!session) {
+        showToast('Connect to your TV using the Cast icon first', 'info');
+        triggerCastConnect();
+        return;
+      }
+
+      // DashCast Protocol: urn:x-cast:com.url.cast with { type: 'loc', url: targetUrl }
+      const payload = {
+        type: 'loc',
+        url: urlToCast,
+        force: true
+      };
+
+      try {
+        session.sendMessage(CAST_NAMESPACE, payload).then(
+          function() {
+            const deviceName = session.getCastDevice() ? session.getCastDevice().friendlyName : 'TV';
+            showToast(`Sent URL to ${deviceName}!`, 'success');
+            console.log('Successfully sent message to TV:', payload);
+          },
+          function(error) {
+            console.error('Failed to send URL to Cast:', error);
+            showToast('Failed to send URL to TV: ' + (error.description || error.message || 'Check network'), 'error');
+          }
+        );
+      } catch (err) {
+        console.error('Exception sending URL to TV:', err);
+        showToast('Cast transmission error: ' + err.message, 'error');
+      }
+    }
+
+    function reloadCastReceiver() {
+      const session = castContext ? castContext.getCurrentSession() : null;
+      if (!session) {
+        showToast('No active TV connected', 'warning');
+        return;
+      }
+
+      const payload = { type: 'reload' };
+      session.sendMessage(CAST_NAMESPACE, payload).then(
+        () => showToast('TV page refreshed!', 'info'),
+        () => {
+          // Fallback: re-send active URL
+          if (activeUrl) sendUrlToCast(activeUrl);
+        }
+      );
+    }
+
+    function pushCurrentUrlToCast() {
+      if (activeUrl) {
+        sendUrlToCast(activeUrl);
+      } else {
+        showToast('No URL to cast', 'warning');
+      }
+    }
+
+    // ==========================================
+    // 4. URL PARSING & FORMATTING
+    // ==========================================
+    function sanitizeUrl(rawInput) {
+      if (!rawInput) return '';
+      let url = rawInput.trim();
+
+      // Check if it's already a full protocol URL
+      if (!/^https?:\/\//i.test(url)) {
+        if (autoHttpsEnabled) {
+          url = 'https://' + url;
+        } else {
+          url = 'http://' + url;
+        }
+      }
+
+      try {
+        const parsed = new URL(url);
+        return parsed.href;
+      } catch (e) {
+        // If still invalid, try basic prepend
+        return 'https://' + rawInput.trim();
+      }
+    }
+
+    function extractUrlFromText(text) {
+      if (!text) return '';
+      // Look for http/https pattern in shared text
+      const match = text.match(/(https?:\/\/[^\s]+)/i);
+      if (match) return match[1];
+      // If it looks like domain.com
+      const domainMatch = text.match(/([a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?)/i);
+      if (domainMatch) return 'https://' + domainMatch[1];
+      return text.trim();
+    }
+
+    function handleUrlSubmit(e) {
+      if (e) e.preventDefault();
+      const inputVal = dom.urlInput.value;
+      if (!inputVal) {
+        showToast('Please enter a website URL', 'warning');
+        dom.urlInput.focus();
+        return;
+      }
+
+      const formattedUrl = sanitizeUrl(inputVal);
+      launchUrl(formattedUrl);
+    }
+
+    function loadPreset(url) {
+      dom.urlInput.value = url;
+      launchUrl(url);
+    }
+
+    function launchUrl(url) {
+      if (!url) return;
+      activeUrl = url;
+
+      // Save to recent history
+      saveToHistory(url);
+
+      // Update viewer UI
+      dom.viewerCurrentUrlDisplay.textContent = url;
+      dom.viewerLoadingOverlay.classList.remove('opacity-0', 'pointer-events-none');
+      dom.viewerFallbackCard.classList.add('hidden');
+
+      // Set iframe src
+      dom.viewerIframe.src = url;
+
+      // Switch screen
+      dom.homeScreen.classList.add('hidden');
+      dom.viewerScreen.classList.remove('hidden');
+      dom.viewerScreen.classList.add('flex');
+
+      // Send to active TV session immediately if connected and autoPush is enabled
+      const session = castContext ? castContext.getCurrentSession() : null;
+      if (session && autoPushEnabled) {
+        sendUrlToCast(url);
+      }
+
+      // Start fallback watchdog timer: If iframe is blocked by X-Frame-Options,
+      // mobile browsers don't always fire onerror, so after 4 seconds we check or show guidance
+      setTimeout(() => {
+        dom.viewerLoadingOverlay.classList.add('opacity-0', 'pointer-events-none');
+      }, 3500);
+    }
+
+    function showHomeScreen() {
+      dom.viewerScreen.classList.add('hidden');
+      dom.viewerScreen.classList.remove('flex');
+      dom.homeScreen.classList.remove('hidden');
+      // Do not clear activeUrl so TV remote remains active
+      renderHistoryList();
+    }
+
+    function handleIframeLoaded() {
+      dom.viewerLoadingOverlay.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function handleIframeError() {
+      dom.viewerLoadingOverlay.classList.add('opacity-0', 'pointer-events-none');
+      dom.viewerFallbackCard.classList.remove('hidden');
+    }
+
+    function reloadIframe() {
+      if (activeUrl) {
+        dom.viewerLoadingOverlay.classList.remove('opacity-0', 'pointer-events-none');
+        dom.viewerIframe.src = activeUrl;
+      }
+    }
+
+    function dismissIframeNotice() {
+      dom.iframeBlockerNotice.classList.add('hidden');
+    }
+
+    function openCurrentUrlExternal() {
+      if (activeUrl) {
+        window.open(activeUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function copyCurrentUrl() {
+      if (!activeUrl) return;
+      navigator.clipboard.writeText(activeUrl).then(() => {
+        showToast('URL copied to clipboard!', 'info');
+      }).catch(() => {
+        showToast('Failed to copy URL', 'error');
+      });
+    }
+
+    // URL input helpers
+    dom.urlInput.addEventListener('input', () => {
+      if (dom.urlInput.value.length > 0) {
+        dom.clearInputBtn.classList.remove('hidden');
+      } else {
+        dom.clearInputBtn.classList.add('hidden');
+      }
+    });
+
+    function clearUrlInput() {
+      dom.urlInput.value = '';
+      dom.clearInputBtn.classList.add('hidden');
+      dom.urlInput.focus();
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          const cleanUrl = extractUrlFromText(text);
+          dom.urlInput.value = cleanUrl;
+          dom.clearInputBtn.classList.remove('hidden');
+          showToast('Pasted link from clipboard', 'info');
+        } else {
+          showToast('Clipboard is empty', 'warning');
+        }
+      } catch (err) {
+        showToast('Clipboard permission denied. Please paste manually.', 'warning');
+      }
+    }
+
+    // ==========================================
+    // 5. ANDROID SHARE TARGET HANDLER
+    // ==========================================
+    function checkIncomingShareTarget() {
+      const params = new URLSearchParams(window.location.search);
+      const sharedUrl = params.get('url');
+      const sharedText = params.get('text');
+      const sharedTitle = params.get('title');
+
+      let candidateUrl = '';
+      if (sharedUrl) {
+        candidateUrl = sharedUrl;
+      } else if (sharedText) {
+        candidateUrl = extractUrlFromText(sharedText);
+      } else if (sharedTitle) {
+        candidateUrl = extractUrlFromText(sharedTitle);
+      }
+
+      if (candidateUrl && candidateUrl.length > 4) {
+        const clean = sanitizeUrl(candidateUrl);
+        dom.urlInput.value = clean;
+        dom.clearInputBtn.classList.remove('hidden');
+        showToast('Received shared link from Android', 'success');
+
+        // Clean up URL bar to prevent re-opening on manual refresh
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        // Auto launch immediately
+        setTimeout(() => {
+          launchUrl(clean);
+        }, 300);
+      }
+    }
+
+    // ==========================================
+    // 6. HISTORY & FAVORITES MANAGEMENT
+    // ==========================================
+    const STORAGE_KEY_HISTORY = 'webcast_history_v1';
+    const STORAGE_KEY_FAVORITES = 'webcast_favorites_v1';
+
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY)) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function getFavorites() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_FAVORITES)) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveToHistory(url) {
+      if (!url) return;
+      let history = getHistory();
+      // Remove existing occurrence to place it on top
+      history = history.filter(item => item.url !== url);
+      
+      let domain = '';
+      try { domain = new URL(url).hostname; } catch(e) { domain = url; }
+
+      const newItem = {
+        url: url,
+        domain: domain,
+        timestamp: Date.now()
+      };
+
+      history.unshift(newItem);
+      // Keep last 12 links
+      if (history.length > 12) {
+        history = history.slice(0, 12);
+      }
+
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+      renderHistoryList();
+    }
+
+    function toggleFavorite(url, e) {
+      if (e) e.stopPropagation();
+      let favorites = getFavorites();
+      const exists = favorites.some(item => item.url === url);
+
+      if (exists) {
+        favorites = favorites.filter(item => item.url !== url);
+        showToast('Removed from favorites', 'info');
+      } else {
+        let domain = '';
+        try { domain = new URL(url).hostname; } catch(e) { domain = url; }
+        favorites.unshift({ url, domain, timestamp: Date.now() });
+        showToast('Saved to favorites!', 'success');
+      }
+
+      localStorage.setItem(STORAGE_KEY_FAVORITES, JSON.stringify(favorites));
+      renderHistoryList();
+    }
+
+    function deleteHistoryItem(url, e) {
+      if (e) e.stopPropagation();
+      let history = getHistory();
+      history = history.filter(item => item.url !== url);
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+      renderHistoryList();
+      showToast('Removed from history', 'info');
+    }
+
+    function confirmClearHistory() {
+      if (confirm('Clear all recent cast links?')) {
+        localStorage.removeItem(STORAGE_KEY_HISTORY);
+        renderHistoryList();
+        showToast('History cleared', 'info');
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      if (tab === 'history') {
+        dom.tabHistoryBtn.className = 'text-xs sm:text-sm font-semibold text-white border-b-2 border-indigo-500 pb-1 flex items-center space-x-1.5 transition';
+        dom.tabFavoritesBtn.className = 'text-xs sm:text-sm font-medium text-slate-400 hover:text-white pb-1 flex items-center space-x-1.5 transition';
+      } else {
+        dom.tabFavoritesBtn.className = 'text-xs sm:text-sm font-semibold text-white border-b-2 border-indigo-500 pb-1 flex items-center space-x-1.5 transition';
+        dom.tabHistoryBtn.className = 'text-xs sm:text-sm font-medium text-slate-400 hover:text-white pb-1 flex items-center space-x-1.5 transition';
+      }
+      renderHistoryList();
+    }
+
+    function timeAgo(date) {
+      const seconds = Math.floor((new Date() - date) / 1000);
+      if (seconds < 60) return 'Just now';
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return `${minutes}m ago`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `${hours}h ago`;
+      const days = Math.floor(hours / 24);
+      return `${days}d ago`;
+    }
+
+    function renderHistoryList() {
+      const history = getHistory();
+      const favorites = getFavorites();
+
+      dom.historyCountBadge.textContent = history.length;
+      dom.favoritesCountBadge.textContent = favorites.length;
+
+      const itemsToRender = activeTab === 'history' ? history : favorites;
+      dom.historyList.innerHTML = '';
+
+      if (itemsToRender.length === 0) {
+        dom.emptyHistoryState.classList.remove('hidden');
+        if (activeTab === 'favorites') {
+          dom.emptyHistoryState.querySelector('p').textContent = 'No favorites starred yet. Tap the star icon on any link to pin it!';
+        } else {
+          dom.emptyHistoryState.querySelector('p').textContent = 'No links cast yet. Enter a website URL above to get started!';
+        }
+        return;
+      }
+
+      dom.emptyHistoryState.classList.add('hidden');
+
+      itemsToRender.forEach(item => {
+        const isFav = favorites.some(f => f.url === item.url);
+        const card = document.createElement('div');
+        card.className = 'glass-panel p-3 rounded-xl flex items-center justify-between hover:bg-slate-800/60 hover:border-indigo-500/40 transition group cursor-pointer';
+        card.onclick = () => {
+          dom.urlInput.value = item.url;
+          launchUrl(item.url);
+        };
+
+        // Favicon generator via Google Favicon API
+        const faviconUrl = `https://www.google.com/s2/favicons?domain=${item.domain}&sz=32`;
+
+        card.innerHTML = `
+          <div class="flex items-center space-x-3 overflow-hidden mr-2">
+            <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700/80 flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="${faviconUrl}" alt="" class="w-4 h-4 object-contain" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2394a3b8%22 stroke-width=%222%22><circle cx=%2212%22 cy=%2212%22 r=%2210%22/><path d=%22M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z%22/></svg>'">
+            </div>
+            <div class="truncate leading-tight">
+              <div class="text-xs font-semibold text-slate-200 group-hover:text-indigo-300 transition truncate">${item.domain}</div>
+              <div class="text-[10px] text-slate-500 truncate font-mono">${item.url}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center space-x-1 shrink-0">
+            <!-- Star Favorite Button -->
+            <button onclick="toggleFavorite('${item.url}', event)" title="${isFav ? 'Unfavorite' : 'Favorite'}" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 transition">
+              <svg class="w-4 h-4 ${isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}" viewBox="0 0 24 24" stroke="currentColor" fill="none">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.784.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+              </svg>
+            </button>
+
+            <!-- Direct Quick Cast Button -->
+            <button onclick="quickCastHistory('${item.url}', event)" title="Cast immediately" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 transition">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
+
+            <!-- Delete Button -->
+            <button onclick="deleteHistoryItem('${item.url}', event)" title="Remove item" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 transition">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        dom.historyList.appendChild(card);
+      });
+    }
+
+    function quickCastHistory(url, e) {
+      if (e) e.stopPropagation();
+      dom.urlInput.value = url;
+      launchUrl(url);
+    }
+
+    // ==========================================
+    // 7. MODALS & SETTINGS
+    // ==========================================
+    function toggleModal(modalId, show) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        if (show) {
+          modal.classList.remove('hidden');
+          // Update inputs if settings
+          if (modalId === 'settingsModal') {
+            document.getElementById('settingsReceiverId').value = currentReceiverId;
+            document.getElementById('settingsAutoPush').checked = autoPushEnabled;
+            document.getElementById('settingsAutoHttps').checked = autoHttpsEnabled;
+          }
+        } else {
+          modal.classList.add('hidden');
+        }
+      }
+    }
+
+    function resetDefaultReceiverId() {
+      document.getElementById('settingsReceiverId').value = DEFAULT_RECEIVER_ID;
+    }
+
+    function saveSettings() {
+      const recId = document.getElementById('settingsReceiverId').value.trim() || DEFAULT_RECEIVER_ID;
+      const autoPush = document.getElementById('settingsAutoPush').checked;
+      const autoHttps = document.getElementById('settingsAutoHttps').checked;
+
+      currentReceiverId = recId;
+      autoPushEnabled = autoPush;
+      autoHttpsEnabled = autoHttps;
+
+      localStorage.setItem('webcast_receiver_id', recId);
+      localStorage.setItem('webcast_auto_push', autoPush);
+      localStorage.setItem('webcast_auto_https', autoHttps);
+
+      if (castContext) {
+        try {
+          castContext.setOptions({
+            receiverApplicationId: currentReceiverId,
+            autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+          });
+        } catch(e) {
+          console.warn('Re-setting Cast context options:', e);
+        }
+      }
+
+      toggleModal('settingsModal', false);
+      showToast('Settings saved successfully', 'success');
+    }
+
+    // ==========================================
+    // 8. TOAST NOTIFICATION UTILITY
+    // ==========================================
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      
+      let borderClass = 'border-slate-700';
+      let iconSvg = '';
+
+      if (type === 'success') {
+        borderClass = 'border-emerald-500/40 text-emerald-300';
+        iconSvg = `<svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+      } else if (type === 'error') {
+        borderClass = 'border-rose-500/40 text-rose-300';
+        iconSvg = `<svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+      } else if (type === 'warning') {
+        borderClass = 'border-amber-500/40 text-amber-300';
+        iconSvg = `<svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+      } else {
+        borderClass = 'border-indigo-500/40 text-indigo-300';
+        iconSvg = `<svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+
+      toast.className = `glass-panel pointer-events-auto flex items-center space-x-2.5 px-4 py-2.5 rounded-xl border ${borderClass} bg-slate-900/95 text-xs shadow-xl transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `${iconSvg}<span class="font-medium text-slate-100">${message}</span>`;
+
+      dom.toastContainer.appendChild(toast);
+
+      // Animate in
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      // Auto dismiss after 3.2 seconds
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+          }
+        }, 300);
+      }, 3200);
+    }
+
+    // ==========================================
+    // 9. APP INITIALIZATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Render initial history
+      renderHistoryList();
+
+      // Check for incoming Android Share Target parameters
+      checkIncomingShareTarget();
+
+      // Keyboard shortcut support
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          toggleModal('guideModal', false);
+          toggleModal('settingsModal', false);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
