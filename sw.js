@@ -1,5 +1,5 @@
-const CACHE_NAME = 'webcast-launcher-v1';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'webcast-launcher-v2';
+const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
@@ -8,52 +8,61 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys()
+      .then((keys) => Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-  // Skip caching external scripts or non-GET requests
-  if (event.request.method !== 'GET' || !url.protocol.startsWith('http')) {
+  const url = new URL(req.url);
+  if (!url.protocol.startsWith('http')) return;
+
+  // Never cache Google Cast SDK, external reader APIs, video streams, or user proxies
+  if (url.origin !== self.location.origin) {
     return;
   }
 
-  // Google Cast SDK and external CDN assets: network-first with graceful fallback
-  if (url.origin !== self.location.origin) {
+  // Handle navigation requests (including Android Share Target ?url=...&text=...)
+  if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200 && !url.search) {
+            const clone = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
-  // App shell assets: Stale-While-Revalidate
+  // Same-origin static assets: Stale-While-Revalidate
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+    caches.match(req).then((cached) => {
+      const fetchPromise = fetch(req).then((networkRes) => {
+        if (networkRes && networkRes.status === 200) {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
-        return networkResponse;
-      }).catch(() => cachedResponse);
-
-      return cachedResponse || fetchPromise;
+        return networkRes;
+      }).catch(() => cached);
+      return cached || fetchPromise;
     })
   );
 });

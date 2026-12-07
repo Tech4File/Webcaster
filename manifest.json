@@ -1,20 +1,27 @@
 {
-  "name": "WebCast Launcher - Cast Any Web URL to TV",
+  "name": "WebCast Launcher — Safe Web to TV Caster",
   "short_name": "WebCast",
-  "description": "Zero-fee web caster for Android and desktop. Cast any website URL directly to Chromecast, Google TV, or Android TV without developer fees.",
+  "description": "Zero-fee PWA caster for Android and desktop. Clean trackers, scan link safety, preview fullscreen, and cast web pages, articles, or ad-free media directly to Chromecast & Google TV.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#0a0a0c",
-  "theme_color": "#111116",
-  "categories": ["utilities", "productivity", "entertainment", "video"],
+  "background_color": "#07080a",
+  "theme_color": "#07080a",
+  "categories": ["utilities", "entertainment", "video", "productivity"],
   "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./icon.svg",
       "sizes": "192x192 512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ],
   "share_target": {
@@ -31,9 +38,16 @@
     {
       "name": "Launch New Cast",
       "short_name": "Cast",
-      "description": "Open launcher to enter a web URL",
+      "description": "Paste and cast a link to TV",
       "url": "./index.html",
-      "icons": [{ "src": "./icon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "./icon.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Ad-Block Shield",
+      "short_name": "Shield",
+      "description": "Open Safety & TV Ad-Block Centre",
+      "url": "./index.html#shield",
+      "icons": [{ "src": "./icon.svg", "sizes": "192x192", "type": "image/svg+xml" }]
     }
   ]
 }
